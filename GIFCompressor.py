@@ -228,8 +228,14 @@ class GIFCompressorApp:
     def update_preview(self, frame):
         """Display a single frame as a preview."""
         try:
-
+            if frame is None:
+                self.preview_label.config(text=NO_PREVIEW_TEXT)
+                return
             frame = frame.copy()
+            if frame.width < 1 or frame.height < 1:
+                self.log("Error displaying preview: frame has zero dimensions after resize")
+                self.preview_label.config(text=NO_PREVIEW_TEXT)
+                return
             frame.thumbnail((200, 200), Image.Resampling.LANCZOS)
             self.preview_image = ImageTk.PhotoImage(frame)
             self.preview_canvas.delete(TAG_ALL)
@@ -268,6 +274,8 @@ class GIFCompressorApp:
             prefix="gifcompress_", suffix=".gif", dir=temp_dir
         )
         os.close(fd)  # Close the OS handle before PIL writes to the path on Windows
+        if not optimized_frames:
+            raise ValueError("No frames produced for preview/compression")
         optimized_frames[0].save(
             temp_path,
             save_all=True,
@@ -293,7 +301,7 @@ class GIFCompressorApp:
         if resize_ratio < 1.0:
             frames = [
                 frame.resize(
-                    (int(frame.width * resize_ratio), int(frame.height * resize_ratio)),
+                    (max(1, int(frame.width * resize_ratio)), max(1, int(frame.height * resize_ratio))),
                     Image.Resampling.LANCZOS,
                 )
                 for frame in original_frames
